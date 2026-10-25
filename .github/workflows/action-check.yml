@@ -1,0 +1,35 @@
+name: Action check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          check-latest: false
+          package-manager-cache: false
+      - name: Verify source snapshot
+        run: node scripts/verify-snapshot.mjs
+      - name: Check the CLI contract
+        run: node scripts/test-cli.mjs
+      - name: Check the Action contract
+        run: node scripts/test-action.mjs
+      - name: Verify the sample with this Action
+        uses: ./
+        with:
+          data: examples/customers.csv
+          record: examples/customers.record.json

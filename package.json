@@ -1,0 +1,66 @@
+{
+  "name": "safeseed",
+  "version": "0.4.1",
+  "description": "Generate realistic sample contacts and catalog-based test data with automatic field checks. No production dataset required.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "safeseed": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contacts": {
+      "types": "./dist/contacts.d.ts",
+      "import": "./dist/contacts.js"
+    },
+    "./contact-config": {
+      "types": "./dist/contact-config.d.ts",
+      "import": "./dist/contact-config.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test:cli": "node scripts/test-cli.mjs",
+    "test:action": "node scripts/test-action.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "synthetic-data",
+    "test-data",
+    "pii",
+    "privacy",
+    "gdpr",
+    "data-minimization",
+    "fixtures",
+    "ci",
+    "non-production"
+  ],
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.0",
+    "esbuild": "0.28.2",
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.9"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@faker-js/faker": "10.6.0"
+  },
+  "private": true
+}

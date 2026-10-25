@@ -1,0 +1,4 @@
+email,phone,ssn
+reject-first@fixture.home.arpa,000-000-0000,NOT_AN_SSN
+seeduser@example.com,(800) 555-0142,900-00-0000
+reject-second@fixture.home.arpa,000-000-0001,ALSO_NOT_AN_SSN

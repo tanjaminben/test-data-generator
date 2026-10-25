@@ -1,0 +1,2 @@
+# Preserve reviewed source, fixtures, and compiled runtime bytes across platforms.
+* -text
