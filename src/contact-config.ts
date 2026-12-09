@@ -2,43 +2,67 @@
 import { isSafeColumnName } from './generate.js';
 import type { FieldType } from './types.js';
 export { isSafeColumnName };
-export const CONTACT_RULES_VERSION = '1.2.0';
+export const CONTACT_RULES_VERSION = '1.3.0';
 /** Setups saved by these earlier rule versions still load: their scenarios generate the same values. */
-export const COMPATIBLE_CONTACT_RULES_VERSIONS: readonly string[] = ['1.1.0', '1.2.0'];
+export const COMPATIBLE_CONTACT_RULES_VERSIONS: readonly string[] = ['1.1.0', '1.2.0', '1.3.0'];
 export const CONTACT_PROVIDER_VERSION = '10.6.0';
 export const MAX_CONTACT_ROWS = 10000;
 export const MAX_CONTACT_FIELDS = 256;
 export const MAX_CONTACT_CELLS = 100000;
 export const MAX_CONTACT_SEED = 0xffffffff;
 /** Keep wide samples within the same practical output budget as narrow samples. */
-export function contactRowLimit(fieldCount: number): number {
-    return Math.min(MAX_CONTACT_ROWS, Math.floor(MAX_CONTACT_CELLS / Math.max(1, fieldCount)));
+export function contactRowLimit(fieldCount: number, related?: { maxPerParent: number; fieldCount: number }): number {
+    const perRow = Math.max(1, fieldCount) + (related ? related.maxPerParent * (related.fieldCount + 1) : 0);
+    return Math.min(MAX_CONTACT_ROWS, Math.floor(MAX_CONTACT_CELLS / perRow));
 }
-export type ContactType = Exclude<FieldType, 'ukPhone'> | 'contactId' | 'accountId';
+export const DEFAULT_REFERENCE_DATE = '2026-12-01';
+export const MAX_RELATED_PER_PARENT = 10;
+export const MAX_RELATED_FIELDS = 64;
+export type ContactType = Exclude<FieldType, 'ukPhone'> | 'contactId' | 'accountId'
+    | 'city' | 'state' | 'zip' | 'latitude' | 'longitude' | 'realStreet' | 'birthDate'
+    | 'signupDate' | 'activityDate' | 'leadSource' | 'lifecycleStage' | 'leadStatus' | 'converted' | 'conversionDate' | 'amount' | 'orderStatus';
+/** Field types that can serve as the key a linked table points back to. */
+export const KEY_TYPES: readonly ContactType[] = ['contactId', 'accountId', 'opaqueId'];
+/** Field types that read from the US place table (loaded separately because it is large). */
+export const PLACE_TYPES: readonly ContactType[] = ['city', 'state', 'zip', 'latitude', 'longitude'];
 export type ContactScenario = 'everyday' | 'name-variations' | 'missing-phone' | 'missing-email' | 'repeat-people' | 'messy-typing';
 export interface ContactField {
     id: string;
     name: string;
     type: ContactType;
 }
+/** A second table whose rows point back to the main table's first ID field. */
+export interface RelatedTable {
+    name: string;
+    /** Each main row gets 0 to this many linked rows. */
+    maxPerParent: number;
+    fields: ContactField[];
+}
 export interface ContactSettings {
     fields: ContactField[];
     rows: number;
     seed: number;
     scenario: ContactScenario;
+    /** 'marked' adds -Test to last names so names are fake on sight. Default 'realistic'. */
+    nameStyle?: 'realistic' | 'marked';
+    /** Dates count back from this day (YYYY-MM-DD). Default DEFAULT_REFERENCE_DATE. */
+    referenceDate?: string;
+    related?: RelatedTable;
 }
 /**
  * How a field's values are kept fake, strongest first. These are plain-language names for the
  * catalog tiers (protocol-reserved, authority-reserved, designated-test-only, structurally-fake)
  * plus "realistic" for generated names, which nothing reserves.
  */
-export type AssuranceLevel = 'standard-reserved' | 'authority-reserved' | 'test-designated' | 'obviously-fake' | 'realistic';
+export type AssuranceLevel = 'standard-reserved' | 'authority-reserved' | 'test-designated' | 'obviously-fake' | 'realistic' | 'real-place' | 'made-up-value';
 export const ASSURANCE_LEVELS: ReadonlyArray<{ id: AssuranceLevel; rank: number; label: string; catalogTier: string; meaning: string }> = [
     { id: 'standard-reserved', rank: 1, label: 'Reserved by a standard', catalogTier: 'protocol-reserved', meaning: 'An internet standard sets these values aside for examples and testing.' },
     { id: 'authority-reserved', rank: 2, label: 'Set aside by the issuer', catalogTier: 'authority-reserved', meaning: 'The body that issues these numbers sets this range aside or never issues it. That is a policy, so the range is rechecked when sources are reviewed.' },
     { id: 'test-designated', rank: 3, label: 'Published test value', catalogTier: 'designated-test-only', meaning: 'Companies publish these for testing. They look valid on purpose.' },
     { id: 'obviously-fake', rank: 4, label: 'Fake on sight', catalogTier: 'structurally-fake', meaning: 'Nothing reserves this kind of value, so it is made to look fake, with labels like TEST_ or Example Way.' },
     { id: 'realistic', rank: 5, label: 'Realistic, not reserved', catalogTier: 'none', meaning: 'Nothing reserves names. They come from name lists, not real records, but a generated name can match a real person.' },
+    { id: 'real-place', rank: 6, label: 'Real place, not a person', catalogTier: 'none', meaning: 'Real cities, states and ZIP codes, so forms and maps work. Each is shared by many people, but together with a name, street and birth date they can narrow to one person.' },
+    { id: 'made-up-value', rank: 0, label: 'Made-up business value', catalogTier: 'none', meaning: 'Dates, amounts and statuses come from simple rules, not records. They are not personal on their own.' },
 ];
 export interface FieldSource { label: string; url: string }
 export interface ContactFieldInfo {
@@ -61,6 +85,9 @@ const NAMES: FieldSource = { label: 'Faker name lists', url: 'https://fakerjs.de
 const IANA: FieldSource = { label: 'IANA example domains', url: 'https://www.iana.org/help/example-domains' };
 const RFC2606: FieldSource = { label: 'RFC 2606', url: 'https://www.rfc-editor.org/rfc/rfc2606' };
 const NANPA: FieldSource = { label: 'NANPA 555 numbers', url: 'https://www.nanpa.com/numbering/555-line-numbers' };
+const GEONAMES: FieldSource = { label: 'GeoNames postal codes (CC BY 4.0)', url: 'https://www.geonames.org/' };
+const PLACE_CAVEAT = 'Real place. On its own it fits thousands of people, but next to a name, street and birth date it can narrow to one. City names come from GeoNames and may differ from USPS’s preferred name.';
+const POINT_CAVEAT = 'A point can land on a real home or business. Don’t present a point next to a name as where that person lives.';
 const NAME_CAVEAT = 'Any name can belong to someone. Don’t present a name with real-looking details, like a city and an illness, as a real record.';
 const info = (type: ContactType, label: string, description: string, basis: ContactFieldInfo['basis'], level: AssuranceLevel, how: string, why: string, caveat: string, sources: FieldSource[] = []): ContactFieldInfo =>
     ({ type, label, description, basis, source: sources[0]?.url ?? '', level, how, why, caveat, sources });
@@ -101,7 +128,51 @@ export const CONTACT_FIELDS: ReadonlyArray<ContactFieldInfo> = [
         'A row number on Example Way, St, Ave, Rd or Blvd.', 'No street addresses are reserved, so the street is called Example.', 'Street line only. There is no city, state or ZIP, and some towns may have an Example Street.'),
     info('freeText', 'Obvious test text', 'A numbered TEST_Text placeholder.', 'catalog', 'obviously-fake',
         'TEST_Text_ and the row number.', 'Placeholder text that no one would mistake for a real note.', 'Short placeholder only. It doesn’t test long or unusual text.'),
+    info('city', 'City', 'A real US city or town, matched to the row’s state and ZIP.', 'generated', 'real-place',
+        'A real US city or town, matched to the row’s state and ZIP code.', 'Cities aren’t personal on their own, and real names pass dropdowns and address checks.', PLACE_CAVEAT, [GEONAMES]),
+    info('state', 'State', 'A two-letter state code, matched to the row’s city and ZIP.', 'generated', 'real-place',
+        'A two-letter code for one of the 50 states or DC, matched to the row’s city and ZIP.', 'States aren’t personal on their own, and real codes pass dropdowns and address checks.', PLACE_CAVEAT, [GEONAMES]),
+    info('zip', 'ZIP code', 'A real 5-digit ZIP code, matched to the row’s city and state.', 'generated', 'real-place',
+        'A real 5-digit ZIP code, matched to the row’s city and state.', 'Real ZIP codes pass format and lookup checks. Each one is shared by many households.', PLACE_CAVEAT, [GEONAMES]),
+    info('latitude', 'Latitude', 'A latitude near the center of the row’s ZIP area.', 'generated', 'real-place',
+        'A latitude within about 2 km of the ZIP area’s center, to 4 decimal places.', 'Made up near a real ZIP so maps show a realistic spread. Not taken from any address.', POINT_CAVEAT, [GEONAMES]),
+    info('longitude', 'Longitude', 'A longitude near the center of the row’s ZIP area.', 'generated', 'real-place',
+        'A longitude within about 2 km of the ZIP area’s center, to 4 decimal places.', 'Made up near a real ZIP so maps show a realistic spread. Not taken from any address.', POINT_CAVEAT, [GEONAMES]),
+    info('realStreet', 'Realistic street address', 'A house number on a common street name, like 482 Oak St.', 'generated', 'realistic',
+        'A house number from 100 to 9999 on a common street name, like 482 Oak St.', 'Made up from a short list of common street names, not from any address list.', 'Main, Oak and Maple exist in most towns, so this can match a real address, especially next to a real city and ZIP. Use Example street address when realism isn’t needed.'),
+    info('birthDate', 'Date of birth', 'A date that makes the person 18 to 85 on the reference date.', 'generated', 'realistic',
+        'A date (YYYY-MM-DD) that makes the person 18 to 85 years old on the reference date.', 'Picked at random, not from records.', 'Birth date, ZIP and sex together are enough to single out most Americans. Avoid sharing a real-looking birth date next to a real ZIP and a realistic name.', [{ label: 'Sweeney, Simple Demographics (2000)', url: 'https://dataprivacylab.org/projects/identifiability/paper1.pdf' }]),
+    info('signupDate', 'Signup date', 'A date in the three years before the reference date.', 'generated', 'made-up-value',
+        'A date (YYYY-MM-DD) in the three years before the reference date.', 'Picked by a simple rule, not from records. Later dates in the same row, and in linked tables, come after it.', 'Dates count back from the reference date, so the same seed and reference date give the same dates.'),
+    info('activityDate', 'Activity date', 'An order or visit date after the row’s signup date.', 'generated', 'made-up-value',
+        'A date (YYYY-MM-DD) between the row’s signup date and the reference date. Use it for order, visit or last-login dates.', 'Picked by a simple rule, not from records. It never comes before the signup date.', 'Dates count back from the reference date, so the same seed and reference date give the same dates.'),
+    info('leadSource', 'Lead source', 'Where the lead came from: Website, Referral, Event, Paid search, Email or Partner.', 'generated', 'made-up-value',
+        'One of Website, Referral, Event, Paid search, Email or Partner.', 'Picked from a fixed list, not from records.', 'The mix is made up. Don’t read it as a real conversion rate.'),
+    info('lifecycleStage', 'Lifecycle stage', 'Subscriber, Lead, Marketing qualified, Sales qualified, Opportunity or Customer.', 'generated', 'made-up-value',
+        'One of Subscriber, Lead, Marketing qualified, Sales qualified, Opportunity or Customer.', 'Picked from a fixed list, and kept consistent with lead status and converted in the same row.', 'The mix is made up. Don’t read it as a real funnel.'),
+    info('leadStatus', 'Lead status', 'New, Working, Qualified, Unqualified or Converted, consistent with the stage.', 'generated', 'made-up-value',
+        'One of New, Working, Qualified, Unqualified or Converted, matching the row’s lifecycle stage.', 'Picked by a simple rule, not from records.', 'The mix is made up. Don’t read it as a real funnel.'),
+    info('converted', 'Converted', 'Yes for customers, otherwise No.', 'generated', 'made-up-value',
+        'Yes when the lifecycle stage is Customer, otherwise No.', 'Follows the row’s lifecycle stage.', 'The mix is made up. Don’t read it as a real conversion rate.'),
+    info('conversionDate', 'Conversion date', 'Blank unless converted; then a date after signup.', 'generated', 'made-up-value',
+        'Blank unless the row converted. Then a date (YYYY-MM-DD) between signup and the reference date.', 'Follows the row’s stage and signup date.', 'Blank cells are intentional for rows that didn’t convert.'),
+    info('amount', 'Amount (USD)', 'A US dollar amount from 5.00 to 25,000.00.', 'generated', 'made-up-value',
+        'A dollar amount from 5.00 to 25,000.00 with two decimals, mostly small. Use it for order totals or deal sizes.', 'Picked by a simple rule, not from records.', 'Amounts are made up. Totals across rows mean nothing.'),
+    info('orderStatus', 'Order status', 'Placed, Paid, Shipped, Delivered, Returned or Cancelled.', 'generated', 'made-up-value',
+        'One of Placed, Paid, Shipped, Delivered, Returned or Cancelled.', 'Picked from a fixed list, not from records.', 'The mix is made up.'),
 ];
+/** How names read when the fake-name option is on. */
+export const MARKED_NAME_INFO: Readonly<Partial<Record<ContactType, Pick<ContactFieldInfo, 'how' | 'why' | 'caveat'>>>> = {
+    firstName: { how: 'A first name from Faker’s US English lists. Its row’s last name ends in -Test.', why: 'With Mark names as fake on, every last name ends in -Test, so the whole name reads as test data.', caveat: 'The first name alone can still match a real person. Strict name checks may reject the hyphen.' },
+    lastName: { how: 'A last name from Faker’s lists with -Test added, like Ramos-Test.', why: 'The -Test ending marks the name as test data on sight.', caveat: 'Strict name checks may reject the hyphen. Turn the option off when you need fully realistic names.' },
+    fullName: { how: 'The row’s first and last name, like Maria Ramos-Test.', why: 'The -Test ending marks the name as test data on sight.', caveat: 'Strict name checks may reject the hyphen. Turn the option off when you need fully realistic names.' },
+};
+/** A field's level under the given settings: marked names move from realistic to fake on sight. */
+export function fieldLevel(type: ContactType, settings?: Pick<ContactSettings, 'nameStyle'>): AssuranceLevel {
+    const info = CONTACT_FIELDS.find(f => f.type === type);
+    if (!info) throw new Error('Choose a supported field type.');
+    return settings?.nameStyle === 'marked' && MARKED_NAME_INFO[type] ? 'obviously-fake' : info.level;
+}
 export const CONTACT_SCENARIOS: ReadonlyArray<{ id: ContactScenario; label: string; description: string; needs: readonly ContactType[]; needsLabel: string }> = [
     { id: 'everyday', label: 'Complete', description: 'Every field is filled in.', needs: [], needsLabel: '' },
     { id: 'name-variations', label: 'Tricky names', description: 'Names with accents, apostrophes, hyphens and long spellings.', needs: ['firstName', 'lastName', 'fullName', 'email'], needsLabel: 'a name or email field' },
@@ -111,15 +182,25 @@ export const CONTACT_SCENARIOS: ReadonlyArray<{ id: ContactScenario; label: stri
     { id: 'messy-typing', label: 'Messy typing', description: 'Every third row has extra spaces, odd capitals and mixed phone formats.', needs: ['firstName', 'lastName', 'fullName', 'email', 'phone'], needsLabel: 'a name, email or phone field' },
 ];
 const field = (name: string, type: ContactType): ContactField => ({ id: name, name, type });
-export const CONTACT_PRESETS = [
+export const CONTACT_PRESETS: ReadonlyArray<{ id: string; label: string; audience: string; description: string; fields: ContactField[]; related?: RelatedTable }> = [
     { id: 'us-contacts', label: 'Contacts', audience: 'demos, sign-up forms and CSV imports', description: 'Names, emails and phone numbers.', fields: [field('first_name', 'firstName'), field('last_name', 'lastName'), field('email', 'email'), field('phone', 'phone')] },
-    { id: 'customer-accounts', label: 'Customer accounts', audience: 'CRM, support and account screens', description: 'Account IDs with a name, email, phone and street address.', fields: [field('account_id', 'accountId'), field('full_name', 'fullName'), field('email', 'email'), field('phone', 'phone'), field('street_address', 'streetAddress')] },
-    { id: 'online-orders', label: 'Online orders', audience: 'checkout and payment tests', description: 'Orders with a buyer, shipping street and test card number.', fields: [field('order_id', 'opaqueId'), field('full_name', 'fullName'), field('email', 'email'), field('shipping_street', 'streetAddress'), field('card_number', 'creditCard')] },
-    { id: 'employee-records', label: 'Employee records', audience: 'HR, payroll and privacy training', description: 'Employees with contact details and an SSN test value.', fields: [field('employee_id', 'opaqueId'), field('first_name', 'firstName'), field('last_name', 'lastName'), field('work_email', 'email'), field('phone', 'phone'), field('ssn', 'ssn')] },
-    { id: 'network-logs', label: 'Website and network logs', audience: 'IT, security and log tools', description: 'Events with host names, IP addresses and visitor IDs.', fields: [field('event_id', 'opaqueId'), field('visitor_id', 'opaqueId'), field('host', 'domain'), field('ipv4', 'ipv4'), field('ipv6', 'ipv6'), field('page_url', 'marketingUrl')] },
+    { id: 'customer-accounts', label: 'Customer accounts', audience: 'CRM, support and account screens', description: 'Accounts with a name, email, phone, full address and signup date.', fields: [field('account_id', 'accountId'), field('full_name', 'fullName'), field('email', 'email'), field('phone', 'phone'), field('street_address', 'streetAddress'), field('city', 'city'), field('state', 'state'), field('zip', 'zip'), field('signup_date', 'signupDate')] },
+    { id: 'online-orders', label: 'Customers and orders', audience: 'checkout, payments and order history', description: 'Customers with a linked orders table. Order dates come after each customer’s signup.', fields: [field('customer_id', 'opaqueId'), field('full_name', 'fullName'), field('email', 'email'), field('shipping_street', 'streetAddress'), field('city', 'city'), field('state', 'state'), field('zip', 'zip'), field('signup_date', 'signupDate')],
+        related: { name: 'orders', maxPerParent: 4, fields: [field('order_id', 'opaqueId'), field('order_date', 'activityDate'), field('order_total', 'amount'), field('order_status', 'orderStatus'), field('card_number', 'creditCard')] } },
+    { id: 'sales-leads', label: 'Sales leads', audience: 'CRM, marketing automation and sales reports', description: 'Leads with a source, stage, status and conversion, kept consistent, plus linked activities.', fields: [field('lead_id', 'opaqueId'), field('first_name', 'firstName'), field('last_name', 'lastName'), field('work_email', 'email'), field('phone', 'phone'), field('lead_source', 'leadSource'), field('lifecycle_stage', 'lifecycleStage'), field('lead_status', 'leadStatus'), field('created_date', 'signupDate'), field('converted', 'converted'), field('conversion_date', 'conversionDate'), field('deal_amount', 'amount')],
+        related: { name: 'activities', maxPerParent: 3, fields: [field('activity_id', 'opaqueId'), field('activity_date', 'activityDate'), field('notes', 'freeText')] } },
+    { id: 'employee-records', label: 'Employee records', audience: 'HR, payroll and privacy training', description: 'Employees with contact details, a birth date and an SSN test value.', fields: [field('employee_id', 'opaqueId'), field('first_name', 'firstName'), field('last_name', 'lastName'), field('work_email', 'email'), field('phone', 'phone'), field('date_of_birth', 'birthDate'), field('start_date', 'signupDate'), field('ssn', 'ssn')] },
+    { id: 'map-points', label: 'Map points', audience: 'GIS training, maps and location apps', description: 'Places with a real city, state and ZIP and a point near it, plus linked site visits.', fields: [field('site_id', 'opaqueId'), field('street', 'streetAddress'), field('city', 'city'), field('state', 'state'), field('zip', 'zip'), field('latitude', 'latitude'), field('longitude', 'longitude'), field('created_date', 'signupDate')],
+        related: { name: 'visits', maxPerParent: 3, fields: [field('visit_id', 'opaqueId'), field('visit_date', 'activityDate'), field('notes', 'freeText')] } },
+    { id: 'network-logs', label: 'Website and network logs', audience: 'IT, security and log tools', description: 'Events with host names, IP addresses and visitor IDs.', fields: [field('event_id', 'opaqueId'), field('visitor_id', 'opaqueId'), field('host', 'domain'), field('ipv4', 'ipv4'), field('ipv6', 'ipv6'), field('page_url', 'marketingUrl'), field('event_date', 'activityDate')] },
     { id: 'marketing-attribution', label: 'Marketing attribution', audience: 'campaign and analytics tools', description: 'Test event IDs, campaign links and hashed match keys.', fields: [field('event_id', 'opaqueId'), field('cookie_id', 'opaqueId'), field('campaign_id', 'opaqueId'), field('landing_page_url', 'marketingUrl'), field('email_sha256', 'sha256Email'), field('phone_sha256', 'sha256Phone')] },
     { id: 'hashed-audience', label: 'Hashed audience', audience: 'ad audience uploads', description: 'Test audience IDs with hashed email and phone values.', fields: [field('audience_member_id', 'opaqueId'), field('email_sha256', 'sha256Email'), field('phone_sha256', 'sha256Phone'), field('campaign_id', 'opaqueId')] },
 ];
+/** A preset's linked table, copied, or undefined. */
+export function presetRelated(id: string): RelatedTable | undefined {
+    const p = CONTACT_PRESETS.find(p => p.id === id);
+    return p?.related ? structuredClone(p.related) : undefined;
+}
 /** The scenario's required fields are present, or it needs none. */
 export function scenarioAvailable(scenario: ContactScenario, fields: readonly ContactField[]): boolean {
     const s = CONTACT_SCENARIOS.find(x => x.id === scenario);
@@ -131,28 +212,15 @@ export function contactFieldsFromPreset(id: string): ContactField[] {
         throw new Error('Choose a supported preset.');
     return p.fields.map(f => ({ ...f }));
 }
-export function assertContactSettings(value: unknown): asserts value is ContactSettings {
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-        throw new Error('Choose valid sample settings.');
-    const s = value as ContactSettings;
-    if (Object.keys(s).some(k => !['fields', 'rows', 'seed', 'scenario'].includes(k)))
-        throw new Error('These settings contain unsupported options.');
-    if (!Number.isSafeInteger(s.rows) || s.rows < 1 || s.rows > MAX_CONTACT_ROWS)
-        throw new Error('Rows must be a whole number from 1 to 10,000.');
-    if (!Number.isSafeInteger(s.seed) || s.seed < 0 || s.seed > MAX_CONTACT_SEED)
-        throw new Error('Seed must be a whole number from 0 to 4,294,967,295.');
-    if (!CONTACT_SCENARIOS.some(x => x.id === s.scenario))
-        throw new Error('Choose a supported scenario.');
-    if (!Array.isArray(s.fields) || s.fields.length < 1 || s.fields.length > MAX_CONTACT_FIELDS)
-        throw new Error('Choose between 1 and 256 fields.');
-    if (s.rows > contactRowLimit(s.fields.length))
-        throw new Error(`With ${s.fields.length} fields, choose up to ${contactRowLimit(s.fields.length).toLocaleString('en-US')} rows or remove fields. Samples are limited to 100,000 values.`);
+function checkFieldList(fields: unknown, max: number, label: string): asserts fields is ContactField[] {
+    if (!Array.isArray(fields) || fields.length < 1 || fields.length > max)
+        throw new Error(`Choose between 1 and ${max} fields${label}.`);
     const names = new Set(), ids = new Set();
-    for (const f of s.fields) {
+    for (const f of fields as ContactField[]) {
         if (!f || typeof f !== 'object' || Array.isArray(f) || Object.keys(f).some(k => !['id', 'name', 'type'].includes(k)))
             throw new Error('Each field needs a name and supported type.');
         if (!isSafeColumnName(f.name) || names.has(f.name))
-            throw new Error('Use unique, single-line column names without a formula prefix.');
+            throw new Error(`Use unique, single-line column names without a formula prefix${label}.`);
         if (typeof f.id !== 'string' || !/^\w{1,64}$/.test(f.id) || ids.has(f.id))
             throw new Error('These settings contain an invalid field identifier.');
         if (!CONTACT_FIELDS.some(x => x.type === f.type))
@@ -160,6 +228,52 @@ export function assertContactSettings(value: unknown): asserts value is ContactS
         names.add(f.name);
         ids.add(f.id);
     }
+}
+/** The main table's field a linked table points back to: its first ID field. */
+export function parentKeyField(fields: readonly ContactField[]): ContactField | undefined {
+    return fields.find(f => KEY_TYPES.includes(f.type));
+}
+/** A valid calendar day written YYYY-MM-DD between 1950 and 2100. */
+export function isReferenceDate(value: unknown): value is string {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const d = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value && d.getUTCFullYear() >= 1950 && d.getUTCFullYear() <= 2100;
+}
+export function assertContactSettings(value: unknown): asserts value is ContactSettings {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+        throw new Error('Choose valid sample settings.');
+    const s = value as ContactSettings;
+    if (Object.keys(s).some(k => !['fields', 'rows', 'seed', 'scenario', 'nameStyle', 'referenceDate', 'related'].includes(k)))
+        throw new Error('These settings contain unsupported options.');
+    if (!Number.isSafeInteger(s.rows) || s.rows < 1 || s.rows > MAX_CONTACT_ROWS)
+        throw new Error('Rows must be a whole number from 1 to 10,000.');
+    if (!Number.isSafeInteger(s.seed) || s.seed < 0 || s.seed > MAX_CONTACT_SEED)
+        throw new Error('Seed must be a whole number from 0 to 4,294,967,295.');
+    if (!CONTACT_SCENARIOS.some(x => x.id === s.scenario))
+        throw new Error('Choose a supported scenario.');
+    if (s.nameStyle !== undefined && s.nameStyle !== 'realistic' && s.nameStyle !== 'marked')
+        throw new Error('Choose realistic or marked names.');
+    if (s.referenceDate !== undefined && !isReferenceDate(s.referenceDate))
+        throw new Error('Use a reference date written YYYY-MM-DD, between 1950 and 2100.');
+    checkFieldList(s.fields, MAX_CONTACT_FIELDS, '');
+    const r = s.related;
+    if (r !== undefined) {
+        if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).some(k => !['name', 'maxPerParent', 'fields'].includes(k)))
+            throw new Error('These settings contain an invalid linked table.');
+        if (typeof r.name !== 'string' || !/^[A-Za-z][\w-]{0,39}$/.test(r.name))
+            throw new Error('Name the linked table with letters, numbers, - or _, starting with a letter, up to 40 characters.');
+        if (!Number.isSafeInteger(r.maxPerParent) || r.maxPerParent < 1 || r.maxPerParent > MAX_RELATED_PER_PARENT)
+            throw new Error(`Linked rows per main row must be a whole number from 1 to ${MAX_RELATED_PER_PARENT}.`);
+        checkFieldList(r.fields, MAX_RELATED_FIELDS, ' in the linked table');
+        const key = parentKeyField(s.fields);
+        if (!key)
+            throw new Error('Add an ID field (Contact ID, Account ID or Business ID) to the main table so linked rows can point to it.');
+        if (r.fields.some(f => f.name === key.name))
+            throw new Error(`The linked table already gets a ${key.name} column that points back to the main table. Rename its field.`);
+    }
+    const limit = contactRowLimit(s.fields.length, r ? { maxPerParent: r.maxPerParent, fieldCount: r.fields.length } : undefined);
+    if (s.rows > limit)
+        throw new Error(`With these fields${r ? ' and linked rows' : ''}, choose up to ${limit.toLocaleString('en-US')} rows. Samples are limited to 100,000 values.`);
     if (!scenarioAvailable(s.scenario, s.fields)) {
         const sc = CONTACT_SCENARIOS.find(x => x.id === s.scenario)!;
         throw new Error(`Add ${sc.needsLabel} to use ${sc.label}.`);

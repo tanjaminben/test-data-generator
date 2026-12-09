@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { generateContacts, contactCsv, checkContactDataset, US_AREA_CODES, isContactValue, NAME_VARIATIONS } from './contacts.js';
 import { contactFieldsFromPreset, loadContactSetup, saveContactSetup, assertContactSettings, CONTACT_FIELDS, type ContactSettings } from './contact-config.js';
 import { parseCsv } from './csv.js';
+import { registerUsPlaces } from './extras.js';
+import { US_PLACES } from './us-places.js';
+registerUsPlaces(US_PLACES);
 const settings = (rows = 100, seed = 42): ContactSettings => ({ fields: [...contactFieldsFromPreset('us-contacts'), { id: 'full_name', name: 'full_name', type: 'fullName' }, { id: 'contact_id', name: 'contact_id', type: 'contactId' }], rows, seed, scenario: 'everyday' });
 describe('US contact generator', () => {
     for (const seed of [0, 42, 0xffffffff])

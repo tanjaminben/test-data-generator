@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { generateContacts, contactCsv, rowEffects } from './contacts.js';
 import { ASSURANCE_LEVELS, CONTACT_FIELDS, CONTACT_PRESETS, CONTACT_SCENARIOS, contactFieldsFromPreset, loadContactSetup, saveContactSetup, scenarioAvailable, type ContactSettings } from './contact-config.js';
 import { getEntry } from './catalog.js';
+import { registerUsPlaces } from './extras.js';
+import { US_PLACES } from './us-places.js';
+registerUsPlaces(US_PLACES);
 
 const people = () => contactFieldsFromPreset('us-contacts').concat([{ id: 'full_name', name: 'full_name', type: 'fullName' }, { id: 'contact_id', name: 'contact_id', type: 'contactId' }]);
 const run = (scenario: ContactSettings['scenario'], rows = 60, seed = 7) => generateContacts({ fields: people(), rows, seed, scenario });
@@ -20,7 +23,7 @@ describe('assurance metadata', () => {
   });
   it('matches each catalog field to its catalog tier', () => {
     for (const f of CONTACT_FIELDS) {
-      if (['firstName', 'lastName', 'fullName', 'contactId', 'accountId'].includes(f.type)) continue;
+      if (['firstName', 'lastName', 'fullName', 'contactId', 'accountId'].includes(f.type) || ['real-place', 'made-up-value', 'realistic'].includes(f.level)) continue;
       const tier = getEntry(f.type as Parameters<typeof getEntry>[0]).tier;
       expect(ASSURANCE_LEVELS.find(l => l.id === f.level)!.catalogTier, f.type).toBe(tier);
     }
