@@ -54,7 +54,7 @@ describe('US contact generator', () => {
             expect(ds.rows.filter(r => r[3] === '')).toHaveLength(Math.floor(rows / 5));
             expect(ds.rows).toEqual(all.rows.slice(0, rows));
         }
-        expect(() => generateContacts({ ...s, fields: s.fields.filter(f => f.type !== 'phone') })).toThrow(/Add a US phone/);
+        expect(() => generateContacts({ ...s, fields: s.fields.filter(f => f.type !== 'phone') })).toThrow(/Add a phone field to use Some phones blank/);
     });
     it('checks every supported non-contact field without altering its catalog contract', () => {
         const s = settings(100);
