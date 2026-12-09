@@ -25,7 +25,8 @@ for (const line of raw.split('\n')) {
   seen.add(zip);
   rows.push([zip, city, state, la.toFixed(3), lo.toFixed(3)]);
 }
-const SINGLE_ORGANIZATION = new Set(['00501', '00544', '12345', '20500', '20505', '20510', '20515', '72716']);
+// Found by the post-deploy check (2026-12-09): 15260 (University of Pittsburgh), 44101 and 46206 (PO boxes).
+const SINGLE_ORGANIZATION = new Set(['00501', '00544', '12345', '15260', '20500', '20505', '20510', '20515', '44101', '46206', '72716']);
 const atPoint = new Map();
 for (const r of rows) atPoint.set(`${r[3]},${r[4]}`, (atPoint.get(`${r[3]},${r[4]}`) || 0) + 1);
 const kept = rows.filter(r => atPoint.get(`${r[3]},${r[4]}`) === 1 && !SINGLE_ORGANIZATION.has(r[0]) && !(r[2] === 'DC' && Number(r[0]) > 20039));
