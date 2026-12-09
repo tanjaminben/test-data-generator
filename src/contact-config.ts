@@ -134,7 +134,7 @@ export const CONTACT_FIELDS: ReadonlyArray<ContactFieldInfo> = [
     info('state', 'State', 'A two-letter state code, matched to the row’s city and ZIP.', 'generated', 'real-place',
         'A two-letter code for one of the 50 states or DC, matched to the row’s city and ZIP.', 'States aren’t personal on their own, and real codes pass dropdowns and address checks.', PLACE_CAVEAT, [GEONAMES]),
     info('zip', 'ZIP code', 'A real 5-digit ZIP code, matched to the row’s city and state.', 'generated', 'real-place',
-        'A real 5-digit ZIP code, matched to the row’s city and state.', 'Real ZIP codes pass format and lookup checks. ZIPs that belong to one organization (the White House, a company headquarters) or hold only PO boxes are left out, so each one is shared by many households.', PLACE_CAVEAT, [GEONAMES]),
+        'A real 5-digit ZIP code, matched to the row’s city and state.', 'Real ZIP codes pass format and lookup checks. Most ZIPs that belong to one organization (the White House, a company headquarters) or hold only PO boxes are left out, so nearly every one is shared by many households.', PLACE_CAVEAT, [GEONAMES]),
     info('latitude', 'Latitude', 'A latitude near the center of the row’s ZIP area.', 'generated', 'real-place',
         'A latitude within about 2 km of the ZIP area’s center, to 4 decimal places.', 'Made up near a real ZIP so maps show a realistic spread. Not taken from any address.', POINT_CAVEAT, [GEONAMES]),
     info('longitude', 'Longitude', 'A longitude near the center of the row’s ZIP area.', 'generated', 'real-place',
