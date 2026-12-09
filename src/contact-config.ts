@@ -3,7 +3,8 @@ import { isSafeColumnName } from './generate.js';
 import type { FieldType } from './types.js';
 export { isSafeColumnName };
 export const CONTACT_RULES_VERSION = '1.4.0';
-/** Setups saved by these earlier rule versions still load: their scenarios generate the same values. */
+/** Setups saved by these earlier rule versions still load. Since 1.4.0 their places, map points and
+ *  (with a signup date) birth dates come out different for the same seed; other fields repeat. */
 export const COMPATIBLE_CONTACT_RULES_VERSIONS: readonly string[] = ['1.1.0', '1.2.0', '1.3.0', '1.4.0'];
 export const CONTACT_PROVIDER_VERSION = '10.6.0';
 export const MAX_CONTACT_ROWS = 10000;
