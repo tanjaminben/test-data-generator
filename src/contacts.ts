@@ -263,5 +263,8 @@ export function contactGeoJson(dataset: ContactDataset): string {
         geometry: { type: 'Point', coordinates: [Number(row[lon]), Number(row[lat])] },
         properties: Object.fromEntries(dataset.columns.map((c, i) => [c, row[i]]).filter((_, i) => i !== lat && i !== lon)),
     }));
-    return JSON.stringify({ type: 'FeatureCollection', features }, null, 1) + '\n';
+    // The ZIP centers come from GeoNames (CC BY 4.0), so the file carries the credit with it.
+    // (Written out here: the place table itself loads separately and is large.)
+    const source = { name: 'GeoNames US postal codes', url: 'https://www.geonames.org/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', note: 'Cities, states, ZIP codes and ZIP-area centers from GeoNames, filtered. Points are made up near each center.' };
+    return JSON.stringify({ type: 'FeatureCollection', source, features }, null, 1) + '\n';
 }

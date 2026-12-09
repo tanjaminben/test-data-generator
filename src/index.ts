@@ -4,7 +4,7 @@
  * Generate catalog-constrained test data without a production source dataset,
  * bind an unsigned integrity record to declared fields, compare current bytes and
  * ranges with that record, and scan existing data for out-of-range candidates.
- * Pure TypeScript, zero runtime dependencies, isomorphic (Node >=22 and browsers).
+ * Pure TypeScript, one runtime dependency (Faker), isomorphic (Node >=22 and browsers).
  */
 export type { Tier, LegacyTier, FieldType } from "./types.js";
 

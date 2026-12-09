@@ -72,20 +72,25 @@ export function rowExtras(seed: number, row: number, ref: number, wanted: Readon
         const p = places[int(0, places.length - 1)]!;
         out.city = p.city; out.state = p.state; out.zip = p.zip;
         stream(seed, row, 21);
-        const dLat = faker.number.float({ min: -POINT_JITTER_DEGREES, max: POINT_JITTER_DEGREES });
-        const dLon = faker.number.float({ min: -POINT_JITTER_DEGREES, max: POINT_JITTER_DEGREES }) / Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
+        // Evenly inside a 2 km circle (review, 2026-12-08: a square reached 2.8 km at its corners).
+        const r = POINT_JITTER_DEGREES * Math.sqrt(faker.number.float({ min: 0, max: 1 }));
+        const angle = faker.number.float({ min: 0, max: 2 * Math.PI });
+        const dLat = r * Math.cos(angle);
+        const dLon = r * Math.sin(angle) / Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
         out.latitude = (p.lat + dLat).toFixed(4); out.longitude = (p.lon + dLon).toFixed(4);
     }
     if (has('realStreet')) {
         stream(seed, row, 22);
         out.realStreet = `${int(100, 9999)} ${STREET_NAMES[int(0, STREET_NAMES.length - 1)]} ${STREET_TYPES[int(0, STREET_TYPES.length - 1)]}`;
     }
+    const signup = anchor ?? signupTime(seed, row, ref);
     if (has('birthDate')) {
         stream(seed, row, 23);
-        const ageDays = int(Math.ceil(18 * 365.25) + 1, Math.floor(85 * 365.25) - 1);
+        // With a signup or start date in the row, the person is already 18 on that date.
+        const minAge = Math.ceil(18 * 365.25) + 1 + (has('signupDate') ? Math.max(0, Math.round((ref - signup) / DAY_MS)) : 0);
+        const ageDays = int(minAge, Math.floor(85 * 365.25) - 1);
         out.birthDate = isoDay(ref - ageDays * DAY_MS);
     }
-    const signup = anchor ?? signupTime(seed, row, ref);
     if (has('signupDate')) out.signupDate = isoDay(signup);
     if (has('activityDate')) {
         stream(seed, row, 25);
