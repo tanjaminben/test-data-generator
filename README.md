@@ -27,16 +27,16 @@ The browser tool supports 1–10,000 rows and 1–256 fields, up to 100,000 valu
 
 ## How fake is each field?
 
-Every field is kept fake in one of five ways, strongest first. Stating the level for each field is the point: "fake" means different things for an email and a name.
+Every field gets one of seven labels: five levels of fakeness, strongest first, and two for values that are not fake at all (real places) or not personal (business values). Stating the level for each field is the point: "fake" means different things for an email and a name.
 
 | Level | What it means | Catalog tier |
 |---|---|---|
 | 1. Reserved by a standard | An internet standard sets these values aside for examples and testing. | `protocol-reserved` |
-| 2. Set aside by the issuer | The body that issues the numbers sets this range aside or never issues it. That is a policy, so it is rechecked when sources are reviewed. | `authority-reserved` |
+| 2. Set aside or never issued | The body that issues the numbers sets this range aside or never issues it. That is a policy, so it is rechecked when sources are reviewed. | `authority-reserved` |
 | 3. Published test value | Companies publish these for testing. They look valid on purpose. | `designated-test-only` |
 | 4. Fake on sight | Nothing reserves this kind of value, so it is made to look fake, with labels like `TEST_` or `Example Way`. | `structurally-fake` |
 | 5. Realistic, not reserved | Nothing reserves names. They come from name lists, not real records, but a generated name can match a real person. | none |
-| Real place, not fake | Real cities, states and ZIP codes, so forms and maps work. Each is shared by many people, but together with a name, street and birth date they can narrow to one person. | none |
+| Real place, not a person | Real cities, states and ZIP codes, so forms and maps work. Most are shared by many people, but together with a name, street and birth date they can narrow to one person. | none |
 | Made-up business value | Dates, amounts and statuses come from simple rules, not records. They are not personal on their own. | none |
 
 | Field | Level | Why it's fake | Source |

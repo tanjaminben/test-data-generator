@@ -26,7 +26,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "licenses"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -41,7 +42,6 @@
     "test-data",
     "pii",
     "privacy",
-    "gdpr",
     "data-minimization",
     "fixtures",
     "ci",

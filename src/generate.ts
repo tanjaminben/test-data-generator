@@ -67,7 +67,9 @@ const CARD_TEST_NUMBERS = [
   "3530111333300000",
 ] as const;
 const FIELD_TYPES = new Set<string>(CATALOG.map((entry) => entry.field));
-const SINGLE_LINE = /^[^\r\n\u0000-\u001f\u007f]+$/;
+const SINGLE_LINE = /^[^\r\n\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]+$/;
+// Invisible and direction-changing characters (U+202E, zero-width spaces) are refused too: a
+// column name that reads one way and sorts or matches another hides what the column holds.
 const SPREADSHEET_FORMULA_PREFIX = new Set([
   "=",
   "+",

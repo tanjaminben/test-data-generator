@@ -1,0 +1,16 @@
+GeoNames US postal codes
+
+The real city, state and ZIP code values, and the ZIP-area centers that map points are drawn
+near, come from the GeoNames postal code data set:
+
+  GeoNames, https://www.geonames.org/
+  Downloaded 2026-12-08 from https://download.geonames.org/export/zip/ (US.zip)
+
+GeoNames data is licensed under the Creative Commons Attribution 4.0 License:
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: filtered to the 50 states and DC and to rows with matched coordinates; one row per ZIP;
+coordinates rounded to 3 decimals; ZIPs that share a town-center point (PO boxes and single
+organizations) and DC federal-agency ZIPs left out. See scripts/build-us-places.mjs.
+
+The data is provided "as is", without warranty of any kind. GeoNames does not endorse this tool.

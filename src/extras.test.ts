@@ -17,7 +17,20 @@ describe('place table', () => {
     it('ships a filtered GeoNames table with attribution', () => {
         expect(US_PLACES_SOURCE.license).toBe('CC BY 4.0');
         expect(US_PLACES_SOURCE.rows).toBeGreaterThan(30000);
-        expect(placeByZip('00501')?.state).toBe('NY');
+        expect(placeByZip('94107')?.state).toBe('CA');
+    });
+    it('leaves out single-organization and PO-box ZIPs (review, 2026-12-08)', () => {
+        for (const zip of ['00501', '12345', '20500', '20505', '20515', '72716']) expect(placeByZip(zip)).toBeUndefined();
+    });
+    it('keeps map points within 2 km of the ZIP center', () => {
+        const d = generateContacts({ fields: [f('zip', 'zip'), f('lat', 'latitude'), f('lon', 'longitude')], rows: 3000, seed: 2026, scenario: 'everyday' });
+        let worst = 0;
+        for (const r of d.rows) {
+            const p = placeByZip(r[0]!)!;
+            const dy = (Number(r[1]) - p.lat) * 111.32, dx = (Number(r[2]) - p.lon) * 111.32 * Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
+            worst = Math.max(worst, Math.hypot(dx, dy));
+        }
+        expect(worst).toBeLessThan(2.05);
     });
 });
 
@@ -79,6 +92,15 @@ describe('dates and sales fields', () => {
             const age = (Date.parse('2020-06-30') - Date.parse(row[col(d, 'date_of_birth')]!)) / 31557600000;
             expect(age).toBeGreaterThan(18);
             expect(age).toBeLessThan(85);
+            const ageAtStart = (Date.parse(row[col(d, 'start_date')]!) - Date.parse(row[col(d, 'date_of_birth')]!)) / 31557600000;
+            expect(ageAtStart).toBeGreaterThanOrEqual(18);
+        }
+    });
+    it('makes every employee at least 18 on the start date, across many rows', () => {
+        const d = generateContacts(preset('employee-records', 10000, 7));
+        for (const row of d.rows) {
+            const ageAtStart = (Date.parse(row[col(d, 'start_date')]!) - Date.parse(row[col(d, 'date_of_birth')]!)) / 31557600000;
+            expect(ageAtStart).toBeGreaterThanOrEqual(18);
         }
     });
     it('rejects a bad reference date', () => {
@@ -119,6 +141,10 @@ describe('fake-name option', () => {
         expect(fieldLevel('lastName')).toBe('realistic');
         expect(fieldLevel('lastName', { nameStyle: 'marked' })).toBe('obviously-fake');
         expect(fieldLevel('email', { nameStyle: 'marked' })).toBe('standard-reserved');
+    });
+    it('keeps a first name realistic when no last or full name carries the mark', () => {
+        expect(fieldLevel('firstName', { nameStyle: 'marked', fields: [f('first', 'firstName'), f('phone', 'phone')] })).toBe('realistic');
+        expect(fieldLevel('firstName', { nameStyle: 'marked', fields: [f('first', 'firstName'), f('last', 'lastName')] })).toBe('obviously-fake');
     });
     it('leaves realistic names unchanged by default', () => {
         const a = generateContacts({ fields: [f('last', 'lastName')], rows: 20, seed: 4, scenario: 'everyday' });
@@ -162,5 +188,17 @@ describe('linked tables', () => {
     });
     it('counts linked rows toward the 100,000-value limit', () => {
         expect(() => assertContactSettings(preset('online-orders', 10000))).toThrow(/linked rows/);
+    });
+});
+
+describe('review fixes 2026-12-08', () => {
+    it('credits GeoNames inside the GeoJSON download', () => {
+        const d = generateContacts({ fields: [f('zip', 'zip'), f('lat', 'latitude'), f('lon', 'longitude')], rows: 3, seed: 1, scenario: 'everyday' });
+        const geo = JSON.parse(contactGeoJson(d));
+        expect(geo.source.license).toBe('CC BY 4.0');
+        expect(geo.source.url).toBe('https://www.geonames.org/');
+    });
+    it('refuses invisible and direction-changing characters in column names', () => {
+        for (const name of ['ssn‮', 'e​mail', '﻿name']) expect(() => assertContactSettings({ fields: [f(name, 'email')], rows: 1, seed: 1, scenario: 'everyday' })).toThrow();
     });
 });

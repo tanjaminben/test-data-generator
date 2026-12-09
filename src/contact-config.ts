@@ -2,9 +2,10 @@
 import { isSafeColumnName } from './generate.js';
 import type { FieldType } from './types.js';
 export { isSafeColumnName };
-export const CONTACT_RULES_VERSION = '1.3.0';
-/** Setups saved by these earlier rule versions still load: their scenarios generate the same values. */
-export const COMPATIBLE_CONTACT_RULES_VERSIONS: readonly string[] = ['1.1.0', '1.2.0', '1.3.0'];
+export const CONTACT_RULES_VERSION = '1.4.0';
+/** Setups saved by these earlier rule versions still load. Since 1.4.0 their places, map points and
+ *  (with a signup date) birth dates come out different for the same seed; other fields repeat. */
+export const COMPATIBLE_CONTACT_RULES_VERSIONS: readonly string[] = ['1.1.0', '1.2.0', '1.3.0', '1.4.0'];
 export const CONTACT_PROVIDER_VERSION = '10.6.0';
 export const MAX_CONTACT_ROWS = 10000;
 export const MAX_CONTACT_FIELDS = 256;
@@ -57,11 +58,11 @@ export interface ContactSettings {
 export type AssuranceLevel = 'standard-reserved' | 'authority-reserved' | 'test-designated' | 'obviously-fake' | 'realistic' | 'real-place' | 'made-up-value';
 export const ASSURANCE_LEVELS: ReadonlyArray<{ id: AssuranceLevel; rank: number; label: string; catalogTier: string; meaning: string }> = [
     { id: 'standard-reserved', rank: 1, label: 'Reserved by a standard', catalogTier: 'protocol-reserved', meaning: 'An internet standard sets these values aside for examples and testing.' },
-    { id: 'authority-reserved', rank: 2, label: 'Set aside by the issuer', catalogTier: 'authority-reserved', meaning: 'The body that issues these numbers sets this range aside or never issues it. That is a policy, so the range is rechecked when sources are reviewed.' },
+    { id: 'authority-reserved', rank: 2, label: 'Set aside or never issued', catalogTier: 'authority-reserved', meaning: 'The body that issues these numbers sets this range aside or never issues it. That is a policy, so the range is rechecked when sources are reviewed.' },
     { id: 'test-designated', rank: 3, label: 'Published test value', catalogTier: 'designated-test-only', meaning: 'Companies publish these for testing. They look valid on purpose.' },
     { id: 'obviously-fake', rank: 4, label: 'Fake on sight', catalogTier: 'structurally-fake', meaning: 'Nothing reserves this kind of value, so it is made to look fake, with labels like TEST_ or Example Way.' },
     { id: 'realistic', rank: 5, label: 'Realistic, not reserved', catalogTier: 'none', meaning: 'Nothing reserves names. They come from name lists, not real records, but a generated name can match a real person.' },
-    { id: 'real-place', rank: 6, label: 'Real place, not a person', catalogTier: 'none', meaning: 'Real cities, states and ZIP codes, so forms and maps work. Each is shared by many people, but together with a name, street and birth date they can narrow to one person.' },
+    { id: 'real-place', rank: 6, label: 'Real place, not a person', catalogTier: 'none', meaning: 'Real cities, states and ZIP codes, so forms and maps work. Most are shared by many people, but together with a name, street and birth date they can narrow to one person.' },
     { id: 'made-up-value', rank: 0, label: 'Made-up business value', catalogTier: 'none', meaning: 'Dates, amounts and statuses come from simple rules, not records. They are not personal on their own.' },
 ];
 export interface FieldSource { label: string; url: string }
@@ -108,10 +109,10 @@ export const CONTACT_FIELDS: ReadonlyArray<ContactFieldInfo> = [
         'TEST_ACCOUNT_ID_ and the row number.', 'No range is reserved for account IDs, so the TEST_ label makes them easy to spot and filter out.', 'A system that accepts any text could still store it as if it were real.'),
     info('opaqueId', 'Business ID', 'An obvious TEST_ identifier. Its value stays the same when you rename the column.', 'catalog', 'obviously-fake',
         'TEST_, the field’s name and the row number, like TEST_ORDER_ID_000001.', 'No range is reserved for order, event or employee IDs, so the TEST_ label makes them easy to spot and filter out.', 'A system that accepts any text could still store it as if it were real.'),
-    info('sha256Email', 'Hashed email (SHA-256)', 'A digest sampled from 100 published example-email test values. Values repeat and are not derived from this row’s email.', 'catalog', 'standard-reserved',
-        'The SHA-256 hash of one of 100 test emails at the reserved example domains.', 'The email that was hashed is on a reserved domain. The hash itself looks like any other hash, so only this tool’s published list of 100 values counts as test data.', 'Hashing is not anonymization. Values repeat and don’t match this row’s email.', [IANA]),
-    info('sha256Phone', 'Hashed phone (SHA-256)', 'A digest sampled from 100 published fictional-phone test values. Values repeat and are not derived from this row’s phone.', 'catalog', 'authority-reserved',
-        'The SHA-256 hash of one of 100 fictional 555-01xx phone numbers.', 'The phone that was hashed is in NANPA’s fictional range. The hash itself looks like any other hash, so only this tool’s published list of 100 values counts as test data.', 'Hashing is not anonymization. Values repeat and don’t match this row’s phone.', [NANPA]),
+    info('sha256Email', 'Hashed email (SHA-256)', 'A digest taken in turn from 100 published example-email test values. Values repeat and are not derived from this row’s email.', 'catalog', 'standard-reserved',
+        'The SHA-256 hash of one of 100 test emails at the reserved example domains.', 'The email that was hashed is on a reserved domain. The hash itself looks like any other hash, so only this tool’s published list of 100 values counts as test data.', 'The level is for the email that was hashed, not the hash. Hashing is not anonymization. Values repeat and don’t match this row’s email.', [IANA]),
+    info('sha256Phone', 'Hashed phone (SHA-256)', 'A digest taken in turn from 100 published fictional-phone test values. Values repeat and are not derived from this row’s phone.', 'catalog', 'authority-reserved',
+        'The SHA-256 hash of one of 100 fictional 555-01xx phone numbers.', 'The phone that was hashed is in NANPA’s fictional range. The hash itself looks like any other hash, so only this tool’s published list of 100 values counts as test data.', 'The level is for the phone number that was hashed, not the hash. Hashing is not anonymization. Values repeat and don’t match this row’s phone.', [NANPA]),
     info('marketingUrl', 'Marketing URL (UTM)', 'An example URL with obvious test campaign parameters.', 'catalog', 'obviously-fake',
         'https://campaign.example.com/landing with TEST_ campaign tags.', 'The site is on a reserved example domain and every tag starts with TEST_.', 'Only this exact pattern counts. Other links on example.com are not checked.', [IANA, RFC2606]),
     info('domain', 'Domain', 'A generated host name under the reserved .invalid domain.', 'reserved', 'standard-reserved',
@@ -133,7 +134,7 @@ export const CONTACT_FIELDS: ReadonlyArray<ContactFieldInfo> = [
     info('state', 'State', 'A two-letter state code, matched to the row’s city and ZIP.', 'generated', 'real-place',
         'A two-letter code for one of the 50 states or DC, matched to the row’s city and ZIP.', 'States aren’t personal on their own, and real codes pass dropdowns and address checks.', PLACE_CAVEAT, [GEONAMES]),
     info('zip', 'ZIP code', 'A real 5-digit ZIP code, matched to the row’s city and state.', 'generated', 'real-place',
-        'A real 5-digit ZIP code, matched to the row’s city and state.', 'Real ZIP codes pass format and lookup checks. Each one is shared by many households.', PLACE_CAVEAT, [GEONAMES]),
+        'A real 5-digit ZIP code, matched to the row’s city and state.', 'Real ZIP codes pass format and lookup checks. ZIPs that belong to one organization (the White House, a company headquarters) or hold only PO boxes are left out, so each one is shared by many households.', PLACE_CAVEAT, [GEONAMES]),
     info('latitude', 'Latitude', 'A latitude near the center of the row’s ZIP area.', 'generated', 'real-place',
         'A latitude within about 2 km of the ZIP area’s center, to 4 decimal places.', 'Made up near a real ZIP so maps show a realistic spread. Not taken from any address.', POINT_CAVEAT, [GEONAMES]),
     info('longitude', 'Longitude', 'A longitude near the center of the row’s ZIP area.', 'generated', 'real-place',
@@ -164,14 +165,18 @@ export const CONTACT_FIELDS: ReadonlyArray<ContactFieldInfo> = [
 /** How names read when the fake-name option is on. */
 export const MARKED_NAME_INFO: Readonly<Partial<Record<ContactType, Pick<ContactFieldInfo, 'how' | 'why' | 'caveat'>>>> = {
     firstName: { how: 'A first name from Faker’s US English lists. Its row’s last name ends in -Test.', why: 'With Mark names as fake on, every last name ends in -Test, so the whole name reads as test data.', caveat: 'The first name alone can still match a real person. Strict name checks may reject the hyphen.' },
-    lastName: { how: 'A last name from Faker’s lists with -Test added, like Ramos-Test.', why: 'The -Test ending marks the name as test data on sight.', caveat: 'Strict name checks may reject the hyphen. Turn the option off when you need fully realistic names.' },
-    fullName: { how: 'The row’s first and last name, like Maria Ramos-Test.', why: 'The -Test ending marks the name as test data on sight.', caveat: 'Strict name checks may reject the hyphen. Turn the option off when you need fully realistic names.' },
+    lastName: { how: 'A last name from Faker’s lists with -Test added, like Ramos-Test.', why: 'The -Test ending marks the name as test data on sight.', caveat: 'Strict name checks may reject the hyphen, and a field that cuts names short drops the mark. Turn the option off when you need fully realistic names.' },
+    fullName: { how: 'The row’s first and last name, like Maria Ramos-Test.', why: 'The -Test ending marks the name as test data on sight.', caveat: 'Strict name checks may reject the hyphen, and a field that cuts names short drops the mark. Turn the option off when you need fully realistic names.' },
 };
 /** A field's level under the given settings: marked names move from realistic to fake on sight. */
-export function fieldLevel(type: ContactType, settings?: Pick<ContactSettings, 'nameStyle'>): AssuranceLevel {
+export function fieldLevel(type: ContactType, settings?: Pick<ContactSettings, 'nameStyle'> & { fields?: ReadonlyArray<Pick<ContactField, 'type'>> }): AssuranceLevel {
     const info = CONTACT_FIELDS.find(f => f.type === type);
     if (!info) throw new Error('Choose a supported field type.');
-    return settings?.nameStyle === 'marked' && MARKED_NAME_INFO[type] ? 'obviously-fake' : info.level;
+    if (settings?.nameStyle !== 'marked' || !MARKED_NAME_INFO[type]) return info.level;
+    // The -Test mark sits on the last name. A first name in a table with no last or full name
+    // carries no mark, so it is still a realistic name (review, 2026-12-08).
+    if (type === 'firstName' && settings.fields && !settings.fields.some(f => f.type === 'lastName' || f.type === 'fullName')) return info.level;
+    return 'obviously-fake';
 }
 export const CONTACT_SCENARIOS: ReadonlyArray<{ id: ContactScenario; label: string; description: string; needs: readonly ContactType[]; needsLabel: string }> = [
     { id: 'everyday', label: 'Complete', description: 'Every field is filled in.', needs: [], needsLabel: '' },
