@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { generateContacts, contactCsv, checkContactDataset, US_AREA_CODES, isContactValue, NAME_VARIATIONS } from './contacts.js';
 import { contactFieldsFromPreset, loadContactSetup, saveContactSetup, assertContactSettings, CONTACT_FIELDS, type ContactSettings } from './contact-config.js';
 import { parseCsv } from './csv.js';
+import { registerUsPlaces } from './extras.js';
+import { US_PLACES } from './us-places.js';
+registerUsPlaces(US_PLACES);
 const settings = (rows = 100, seed = 42): ContactSettings => ({ fields: [...contactFieldsFromPreset('us-contacts'), { id: 'full_name', name: 'full_name', type: 'fullName' }, { id: 'contact_id', name: 'contact_id', type: 'contactId' }], rows, seed, scenario: 'everyday' });
 describe('US contact generator', () => {
     for (const seed of [0, 42, 0xffffffff])
@@ -54,7 +57,7 @@ describe('US contact generator', () => {
             expect(ds.rows.filter(r => r[3] === '')).toHaveLength(Math.floor(rows / 5));
             expect(ds.rows).toEqual(all.rows.slice(0, rows));
         }
-        expect(() => generateContacts({ ...s, fields: s.fields.filter(f => f.type !== 'phone') })).toThrow(/Add a US phone/);
+        expect(() => generateContacts({ ...s, fields: s.fields.filter(f => f.type !== 'phone') })).toThrow(/Add a phone field to use Some phones blank/);
     });
     it('checks every supported non-contact field without altering its catalog contract', () => {
         const s = settings(100);
